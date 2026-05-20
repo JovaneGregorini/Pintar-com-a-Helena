@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+<title>Pintar com a Helena</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    height: 100%;
+    font-family: 'Baloo 2', system-ui, sans-serif;
+    background: linear-gradient(160deg, #b8f0ff 0%, #ffe1f5 50%, #fff6c9 100%);
+    color: #4a3a6a;
+    overflow-x: hidden;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: manipulation;
+  }
+  body {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 10px;
+    gap: 10px;
+  }
+  .app { width: 100%; max-width: 480px; display: flex; flex-direction: column; gap: 10px; }
+
+  .header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  h1 { font-size: 23px; font-weight: 800; color: #fff; text-shadow: 0 2px 0 rgba(0,0,0,0.12); }
+  h1 .emoji { -webkit-text-fill-color: initial; }
+
+  .picker { display: flex; gap: 8px; overflow-x: auto; padding: 4px 2px; scrollbar-width: thin; }
+  .pick-btn {
+    flex: 0 0 auto; width: 58px; height: 58px;
+    border-radius: 16px; border: 3px solid #fff; background: #fff;
+    font-size: 30px; cursor: pointer; box-shadow: 0 3px 0 rgba(0,0,0,0.1);
+    display: grid; place-items: center; transition: transform 0.1s;
+  }
+  .pick-btn.active { border-color: #ff7eb3; transform: scale(1.05); box-shadow: 0 3px 0 #ff7eb3; }
+  .pick-btn:active { transform: scale(0.95); }
+  .pick-btn[data-key="branco"] { border-style: dashed; border-color: #c9a8e0; }
+  .pick-btn[data-key="branco"].active { border-color: #ff7eb3; }
+
+  .stage {
+    position: relative; width: 100%; aspect-ratio: 1;
+    background: #fff; border-radius: 24px;
+    box-shadow: 0 8px 0 rgba(0,0,0,0.1); overflow: hidden;
+  }
+  .stage svg, .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .stage svg { z-index: 1; }
+  .stage canvas { z-index: 2; touch-action: none; }
+  .fillable { fill: #ffffff; cursor: pointer; transition: fill 0.08s; }
+  .lines { fill: none; stroke: #3a2a4a; stroke-width: 4; stroke-linejoin: round; stroke-linecap: round; pointer-events: none; }
+  .dark { fill: #3a2a4a; stroke: none; pointer-events: none; }
+  .pink-fixed { fill: #ff9eb5; stroke: none; pointer-events: none; }
+
+  .tools {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 6px; background: #fff; border-radius: 18px; padding: 8px;
+    box-shadow: 0 4px 0 rgba(0,0,0,0.08);
+  }
+  .tool {
+    border: none; background: #f3eaff; border-radius: 12px;
+    width: 46px; height: 46px; font-size: 22px; cursor: pointer;
+    display: grid; place-items: center; transition: all 0.1s;
+  }
+  .tool.active { background: #ffd86b; box-shadow: 0 0 0 3px #ffb13d inset; }
+  .tool:active { transform: scale(0.92); }
+  .brush-sizes { display: flex; gap: 4px; align-items: center; }
+  .bsize {
+    border: none; background: #f3eaff; border-radius: 10px;
+    width: 36px; height: 46px; cursor: pointer;
+    display: grid; place-items: center; transition: all 0.1s;
+  }
+  .bsize.active { background: #ffd86b; box-shadow: 0 0 0 3px #ffb13d inset; }
+  .bsize .dot { background: #4a3a6a; border-radius: 50%; }
+
+  .palette {
+    display: grid; grid-template-columns: repeat(9, 1fr); gap: 6px;
+    background: #fff; border-radius: 18px; padding: 10px;
+    box-shadow: 0 4px 0 rgba(0,0,0,0.08);
+  }
+  .swatch {
+    aspect-ratio: 1; border-radius: 50%; border: 3px solid #fff; cursor: pointer;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.15); transition: transform 0.1s;
+  }
+  .swatch.active { transform: scale(1.18); border-color: #4a3a6a; }
+  .swatch:active { transform: scale(0.9); }
+  .swatch.white-sw { border-color: #ddd; }
+
+  .actions { display: flex; gap: 8px; }
+  .action-btn {
+    flex: 1; border: none; border-radius: 14px; padding: 12px;
+    font-family: inherit; font-weight: 700; font-size: 16px; cursor: pointer;
+    box-shadow: 0 4px 0 rgba(0,0,0,0.12); transition: transform 0.1s;
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+  }
+  .action-btn:active { transform: translateY(3px); box-shadow: 0 1px 0 rgba(0,0,0,0.12); }
+  .btn-clear { background: #ff9eb5; color: #fff; }
+  .btn-save { background: #7ed957; color: #fff; }
+
+  .current-color { width: 30px; height: 30px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 2px 4px rgba(0,0,0,0.2); }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <div class="header">
+    <h1><span class="emoji">🎨</span> Pintar com a Helena</h1>
+    <div class="current-color" id="current-color" style="background:#ff5a5a"></div>
+  </div>
+
+  <div class="picker" id="picker"></div>
+
+  <div class="stage">
+    <svg id="art" viewBox="0 0 400 400" preserveAspectRatio="xMidYMid meet"></svg>
+    <canvas id="paint"></canvas>
+  </div>
+
+  <div class="tools">
+    <button class="tool active" id="tool-brush" title="Pincel">🖌️</button>
+    <button class="tool" id="tool-bucket" title="Balde">🪣</button>
+    <button class="tool" id="tool-eraser" title="Borracha">🧽</button>
+    <div class="brush-sizes" id="brush-sizes"></div>
+  </div>
+
+  <div class="palette" id="palette"></div>
+
+  <div class="actions">
+    <button class="action-btn btn-clear" id="btn-clear">🔄 Limpar</button>
+    <button class="action-btn btn-save" id="btn-save">💾 Salvar</button>
+  </div>
+</div>
+
+<script>
+  const DRAWINGS = {
+    "branco": { emoji: "✏️", areas: [], lines: "" },
+    "heroi_pet": { emoji: "\ud83e\uddb8", areas: ["<path class=\"fillable\" d=\"M150 180 L120 320 L200 290 L280 320 L250 180 Z\"/>", "<ellipse class=\"fillable\" cx=\"200\" cy=\"240\" rx=\"62\" ry=\"70\"/>", "<circle class=\"fillable\" cx=\"200\" cy=\"140\" r=\"60\"/>", "<path class=\"fillable\" d=\"M150 105 C135 70 165 65 172 100 Z\"/>", "<path class=\"fillable\" d=\"M250 105 C265 70 235 65 228 100 Z\"/>", "<path class=\"fillable\" d=\"M200 215 l16 12 -6 19 -20 0 -6 -19 Z\"/>"], lines: "<path class=\"lines\" d=\"M150 180 L120 320 L200 290 L280 320 L250 180\"/>\n    <ellipse class=\"lines\" cx=\"200\" cy=\"240\" rx=\"62\" ry=\"70\"/>\n    <circle class=\"lines\" cx=\"200\" cy=\"140\" r=\"60\"/>\n    <path class=\"lines\" d=\"M150 105 C135 70 165 65 172 100\"/>\n    <path class=\"lines\" d=\"M250 105 C265 70 235 65 228 100\"/>\n    <circle class=\"dark\" cx=\"180\" cy=\"135\" r=\"7\"/>\n    <circle class=\"dark\" cx=\"220\" cy=\"135\" r=\"7\"/>\n    <ellipse class=\"dark\" cx=\"200\" cy=\"158\" rx=\"11\" ry=\"8\"/>\n    <path class=\"lines\" d=\"M200 166 v10 M200 176 q-14 7 -26 1 M200 176 q14 7 26 1\"/>\n    <path class=\"lines\" d=\"M170 120 q-22 -4 -34 4 M230 120 q22 -4 34 4\"/>\n    <path class=\"lines\" d=\"M200 215 l16 12 -6 19 -20 0 -6 -19 Z\"/>" },
+    "carro_resgate": { emoji: "\ud83d\ude93", areas: ["<path class=\"fillable\" d=\"M70 230 L90 180 L150 160 L300 160 L330 200 L335 250 L70 250 Z\"/>", "<path class=\"fillable\" d=\"M155 168 L290 168 L312 200 L155 200 Z\"/>", "<circle class=\"fillable\" cx=\"130\" cy=\"255\" r=\"30\"/>", "<circle class=\"fillable\" cx=\"285\" cy=\"255\" r=\"30\"/>", "<rect class=\"fillable\" x=\"185\" y=\"140\" width=\"40\" height=\"22\" rx=\"6\"/>"], lines: "<path class=\"lines\" d=\"M70 230 L90 180 L150 160 L300 160 L330 200 L335 250 L70 250 Z\"/>\n    <path class=\"lines\" d=\"M155 168 L290 168 L312 200 L155 200 Z\"/>\n    <line class=\"lines\" x1=\"222\" y1=\"168\" x2=\"222\" y2=\"200\"/>\n    <circle class=\"lines\" cx=\"130\" cy=\"255\" r=\"30\"/>\n    <circle class=\"lines\" cx=\"285\" cy=\"255\" r=\"30\"/>\n    <circle class=\"dark\" cx=\"130\" cy=\"255\" r=\"9\"/>\n    <circle class=\"dark\" cx=\"285\" cy=\"255\" r=\"9\"/>\n    <rect class=\"lines\" x=\"185\" y=\"140\" width=\"40\" height=\"22\" rx=\"6\"/>" },
+    "distintivo": { emoji: "\ud83d\udc3e", areas: ["<path class=\"fillable\" d=\"M200 90 L300 120 L300 220 C300 280 250 310 200 330 C150 310 100 280 100 220 L100 120 Z\"/>", "<ellipse class=\"fillable\" cx=\"200\" cy=\"225\" rx=\"42\" ry=\"34\"/>", "<ellipse class=\"fillable\" cx=\"160\" cy=\"175\" rx=\"16\" ry=\"22\"/>", "<ellipse class=\"fillable\" cx=\"200\" cy=\"162\" rx=\"16\" ry=\"22\"/>", "<ellipse class=\"fillable\" cx=\"240\" cy=\"175\" rx=\"16\" ry=\"22\"/>"], lines: "<path class=\"lines\" d=\"M200 90 L300 120 L300 220 C300 280 250 310 200 330 C150 310 100 280 100 220 L100 120 Z\"/>\n    <ellipse class=\"lines\" cx=\"200\" cy=\"225\" rx=\"42\" ry=\"34\"/>\n    <ellipse class=\"lines\" cx=\"160\" cy=\"175\" rx=\"16\" ry=\"22\"/>\n    <ellipse class=\"lines\" cx=\"200\" cy=\"162\" rx=\"16\" ry=\"22\"/>\n    <ellipse class=\"lines\" cx=\"240\" cy=\"175\" rx=\"16\" ry=\"22\"/>" },
+    "princesa": { emoji: "\ud83d\udc78", areas: ["<path class=\"fillable\" d=\"M200 200 L150 340 L250 340 Z\"/>", "<path class=\"fillable\" d=\"M180 185 L220 185 L228 230 L172 230 Z\"/>", "<circle class=\"fillable\" cx=\"200\" cy=\"140\" r=\"42\"/>", "<path class=\"fillable\" d=\"M158 140 C150 200 175 250 185 300 C195 270 188 200 200 165 Z\"/>", "<path class=\"fillable\" d=\"M170 108 L178 88 L190 102 L200 82 L210 102 L222 88 L230 108 Z\"/>"], lines: "<path class=\"lines\" d=\"M200 200 L150 340 L250 340 Z\"/>\n    <path class=\"lines\" d=\"M180 185 L220 185 L228 230 L172 230 Z\"/>\n    <circle class=\"lines\" cx=\"200\" cy=\"140\" r=\"42\"/>\n    <path class=\"lines\" d=\"M158 140 C150 200 175 250 185 300 C195 270 188 200 200 165\"/>\n    <path class=\"lines\" d=\"M170 108 L178 88 L190 102 L200 82 L210 102 L222 88 L230 108 Z\"/>\n    <circle class=\"dark\" cx=\"186\" cy=\"138\" r=\"5\"/>\n    <circle class=\"dark\" cx=\"214\" cy=\"138\" r=\"5\"/>\n    <path class=\"lines\" d=\"M190 158 q10 8 20 0\" style=\"stroke-width:3\"/>\n    <path class=\"lines\" d=\"M200 240 V330\" style=\"stroke-width:2;opacity:.5\"/>" },
+    "boneco_neve": { emoji: "\u26c4", areas: ["<circle class=\"fillable\" cx=\"200\" cy=\"280\" r=\"62\"/>", "<circle class=\"fillable\" cx=\"200\" cy=\"195\" r=\"48\"/>", "<circle class=\"fillable\" cx=\"200\" cy=\"120\" r=\"38\"/>", "<rect class=\"fillable\" x=\"170\" y=\"70\" width=\"60\" height=\"28\" rx=\"4\"/>", "<rect class=\"fillable\" x=\"158\" y=\"92\" width=\"84\" height=\"12\" rx=\"4\"/>", "<path class=\"fillable\" d=\"M168 150 q32 18 64 0 l-4 16 q-28 14 -56 0 Z\"/>"], lines: "<circle class=\"lines\" cx=\"200\" cy=\"280\" r=\"62\"/>\n    <circle class=\"lines\" cx=\"200\" cy=\"195\" r=\"48\"/>\n    <circle class=\"lines\" cx=\"200\" cy=\"120\" r=\"38\"/>\n    <rect class=\"lines\" x=\"170\" y=\"70\" width=\"60\" height=\"28\" rx=\"4\"/>\n    <rect class=\"lines\" x=\"158\" y=\"92\" width=\"84\" height=\"12\" rx=\"4\"/>\n    <path class=\"lines\" d=\"M168 150 q32 18 64 0 l-4 16 q-28 14 -56 0 Z\"/>\n    <circle class=\"dark\" cx=\"188\" cy=\"115\" r=\"5\"/>\n    <circle class=\"dark\" cx=\"212\" cy=\"115\" r=\"5\"/>\n    <path class=\"pink-fixed\" d=\"M200 125 l9 7 -9 7 -9 -7 Z\"/>\n    <circle class=\"dark\" cx=\"200\" cy=\"190\" r=\"4\"/>\n    <circle class=\"dark\" cx=\"200\" cy=\"210\" r=\"4\"/>\n    <path class=\"lines\" d=\"M152 195 h-34 M248 195 h34\"/>" },
+    "castelo": { emoji: "\ud83c\udff0", areas: ["<rect class=\"fillable\" x=\"165\" y=\"150\" width=\"70\" height=\"170\"/>", "<rect class=\"fillable\" x=\"95\" y=\"190\" width=\"55\" height=\"130\"/>", "<rect class=\"fillable\" x=\"250\" y=\"190\" width=\"55\" height=\"130\"/>", "<path class=\"fillable\" d=\"M160 150 L200 90 L240 150 Z\"/>", "<path class=\"fillable\" d=\"M92 190 L122 145 L153 190 Z\"/>", "<path class=\"fillable\" d=\"M247 190 L277 145 L308 190 Z\"/>", "<path class=\"fillable\" d=\"M185 320 L185 265 Q200 248 215 265 L215 320 Z\"/>"], lines: "<rect class=\"lines\" x=\"165\" y=\"150\" width=\"70\" height=\"170\"/>\n    <rect class=\"lines\" x=\"95\" y=\"190\" width=\"55\" height=\"130\"/>\n    <rect class=\"lines\" x=\"250\" y=\"190\" width=\"55\" height=\"130\"/>\n    <path class=\"lines\" d=\"M160 150 L200 90 L240 150 Z\"/>\n    <path class=\"lines\" d=\"M92 190 L122 145 L153 190 Z\"/>\n    <path class=\"lines\" d=\"M247 190 L277 145 L308 190 Z\"/>\n    <path class=\"lines\" d=\"M185 320 L185 265 Q200 248 215 265 L215 320\"/>\n    <rect class=\"lines\" x=\"180\" y=\"180\" width=\"18\" height=\"24\" rx=\"9\"/>\n    <rect class=\"lines\" x=\"202\" y=\"180\" width=\"18\" height=\"24\" rx=\"9\"/>\n    <line class=\"lines\" x1=\"60\" y1=\"320\" x2=\"340\" y2=\"320\"/>\n    <path class=\"dark\" d=\"M200 78 l5 10 11 1 -8 8 2 11 -10 -6 -10 6 2 -11 -8 -8 11 -1 Z\"/>" }
+  };
+
+  // =================== PALETA ===================
+  const COLORS = [
+    '#ff5a5a','#ff9e3d','#ffd23d','#fff04d','#9ee04d','#4dd0a0','#4dc3ff','#5a7dff','#9d6cff',
+    '#ff6ec7','#ff9eb5','#c98a5a','#8a5a3c','#ffffff','#c8c8c8','#7a7a7a','#3a3a3a','#000000'
+  ];
+  const BRUSH_SIZES = [6, 14, 26];
+
+  // =================== ESTADO ===================
+  let currentColor = '#ff5a5a';
+  let tool = 'brush';            // brush | bucket | eraser
+  let brushSize = 14;
+  let currentDrawing = null;
+
+  const svg = document.getElementById('art');
+  const canvas = document.getElementById('paint');
+  const ctx = canvas.getContext('2d');
+
+  // =================== CANVAS SETUP ===================
+  function setupCanvas() {
+    const rect = canvas.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(rect.width * dpr);
+    canvas.height = Math.round(rect.height * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+  }
+
+  // =================== PINTURA LIVRE ===================
+  let drawing = false, lastX = 0, lastY = 0;
+  function canvasPos(e) {
+    const rect = canvas.getBoundingClientRect();
+    return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+  }
+  function startDraw(e) {
+    if (tool === 'bucket') {
+      // folha em branco: balde pinta o fundo. (Com contorno, o balde age no SVG.)
+      if (currentDrawing === 'branco') { e.preventDefault(); fillBackground(); }
+      return;
+    }
+    e.preventDefault();
+    drawing = true;
+    const p = canvasPos(e);
+    lastX = p.x; lastY = p.y;
+    drawDot(p.x, p.y);
+  }
+  function moveDraw(e) {
+    if (!drawing) return;
+    e.preventDefault();
+    const p = canvasPos(e);
+    drawLine(lastX, lastY, p.x, p.y);
+    lastX = p.x; lastY = p.y;
+  }
+  function endDraw() { drawing = false; }
+
+  function drawDot(x, y) {
+    ctx.beginPath();
+    if (tool === 'eraser') {
+      ctx.save();
+      ctx.globalCompositeOperation = 'destination-out';
+      ctx.arc(x, y, brushSize, 0, Math.PI*2);
+      ctx.fill();
+      ctx.restore();
+    } else {
+      ctx.fillStyle = currentColor;
+      ctx.arc(x, y, brushSize/2, 0, Math.PI*2);
+      ctx.fill();
+    }
+  }
+  function drawLine(x1, y1, x2, y2) {
+    if (tool === 'eraser') {
+      ctx.save();
+      ctx.globalCompositeOperation = 'destination-out';
+      ctx.lineWidth = brushSize * 2;
+      ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(x2,y2); ctx.stroke();
+      ctx.restore();
+    } else {
+      ctx.strokeStyle = currentColor;
+      ctx.lineWidth = brushSize;
+      ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(x2,y2); ctx.stroke();
+    }
+  }
+
+  canvas.addEventListener('pointerdown', startDraw);
+  canvas.addEventListener('pointermove', moveDraw);
+  window.addEventListener('pointerup', endDraw);
+  canvas.addEventListener('pointerleave', endDraw);
+
+  // =================== BALDE (preenche área do SVG) ===================
+  // Quando o balde está ativo, deixamos os eventos passarem pro SVG —
+  // exceto na folha em branco, onde o balde precisa agir no canvas (fundo).
+  function setBucketMode(on) {
+    const bucketOnSvg = on && currentDrawing !== 'branco';
+    canvas.style.pointerEvents = bucketOnSvg ? 'none' : 'auto';
+  }
+
+  function attachFillHandlers() {
+    svg.querySelectorAll('.fillable').forEach(el => {
+      el.addEventListener('pointerdown', (e) => {
+        if (tool !== 'bucket') return;
+        e.preventDefault();
+        el.style.fill = (tool === 'eraser') ? '#ffffff' : currentColor;
+      });
+    });
+  }
+
+  // no modo folha em branco o balde pinta o fundo todo do canvas
+  function fillBackground() {
+    const rect = canvas.getBoundingClientRect();
+    ctx.save();
+    ctx.globalCompositeOperation = 'destination-over'; // pinta atrás do que já existe
+    ctx.fillStyle = currentColor;
+    ctx.fillRect(0, 0, rect.width, rect.height);
+    ctx.restore();
+  }
+
+  // =================== CARREGAR DESENHO ===================
+  function loadDrawing(key) {
+    currentDrawing = key;
+    const d = DRAWINGS[key];
+    svg.innerHTML = d.areas.join('\n') + '\n' + d.lines;
+    // limpa o canvas de pintura livre
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    attachFillHandlers();
+    setBucketMode(tool === 'bucket');
+    // marca botão ativo
+    document.querySelectorAll('.pick-btn').forEach(b => b.classList.toggle('active', b.dataset.key === key));
+  }
+
+  // =================== UI: PICKER ===================
+  const picker = document.getElementById('picker');
+  Object.keys(DRAWINGS).forEach(key => {
+    const b = document.createElement('button');
+    b.className = 'pick-btn';
+    b.dataset.key = key;
+    b.textContent = DRAWINGS[key].emoji;
+    b.addEventListener('click', () => loadDrawing(key));
+    picker.appendChild(b);
+  });
+
+  // =================== UI: PALETA ===================
+  const palette = document.getElementById('palette');
+  COLORS.forEach(c => {
+    const s = document.createElement('button');
+    s.className = 'swatch' + (c === '#ffffff' ? ' white-sw' : '');
+    s.style.background = c;
+    if (c === currentColor) s.classList.add('active');
+    s.addEventListener('click', () => {
+      currentColor = c;
+      tool = (tool === 'eraser') ? 'brush' : tool; // sair da borracha ao escolher cor
+      document.querySelectorAll('.swatch').forEach(x => x.classList.remove('active'));
+      s.classList.add('active');
+      document.getElementById('current-color').style.background = c;
+      updateToolButtons();
+    });
+    palette.appendChild(s);
+  });
+
+  // =================== UI: PINCÉIS ===================
+  const brushSizesEl = document.getElementById('brush-sizes');
+  BRUSH_SIZES.forEach((sz, i) => {
+    const b = document.createElement('button');
+    b.className = 'bsize' + (sz === brushSize ? ' active' : '');
+    b.dataset.size = sz;
+    const dot = document.createElement('span');
+    dot.className = 'dot';
+    const d = 6 + i * 7;
+    dot.style.width = d + 'px';
+    dot.style.height = d + 'px';
+    b.appendChild(dot);
+    b.addEventListener('click', () => {
+      brushSize = sz;
+      document.querySelectorAll('.bsize').forEach(x => x.classList.remove('active'));
+      b.classList.add('active');
+    });
+    brushSizesEl.appendChild(b);
+  });
+
+  // =================== UI: FERRAMENTAS ===================
+  const toolBrush = document.getElementById('tool-brush');
+  const toolBucket = document.getElementById('tool-bucket');
+  const toolEraser = document.getElementById('tool-eraser');
+  function updateToolButtons() {
+    toolBrush.classList.toggle('active', tool === 'brush');
+    toolBucket.classList.toggle('active', tool === 'bucket');
+    toolEraser.classList.toggle('active', tool === 'eraser');
+    setBucketMode(tool === 'bucket');
+  }
+  toolBrush.addEventListener('click', () => { tool = 'brush'; updateToolButtons(); });
+  toolBucket.addEventListener('click', () => { tool = 'bucket'; updateToolButtons(); });
+  toolEraser.addEventListener('click', () => { tool = 'eraser'; updateToolButtons(); });
+
+  // =================== AÇÕES ===================
+  document.getElementById('btn-clear').addEventListener('click', () => {
+    if (currentDrawing) loadDrawing(currentDrawing);
+  });
+
+  document.getElementById('btn-save').addEventListener('click', saveImage);
+  function saveImage() {
+    // compõe SVG + canvas de pintura num canvas final
+    const out = document.createElement('canvas');
+    const size = 800;
+    out.width = size; out.height = size;
+    const octx = out.getContext('2d');
+    octx.fillStyle = '#ffffff';
+    octx.fillRect(0, 0, size, size);
+
+    const svgData = new XMLSerializer().serializeToString(svg);
+    const svg64 = 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(svgData)));
+    const img = new Image();
+    img.onload = () => {
+      octx.drawImage(img, 0, 0, size, size);
+      // desenha a pintura livre por cima (escala do canvas atual pro tamanho final)
+      octx.drawImage(canvas, 0, 0, size, size);
+      const link = document.createElement('a');
+      link.download = `desenho-helena-${currentDrawing||'arte'}.png`;
+      link.href = out.toDataURL('image/png');
+      link.click();
+    };
+    img.src = svg64;
+  }
+
+  // =================== INIT ===================
+  function init() {
+    setupCanvas();
+    const first = Object.keys(DRAWINGS)[0];
+    loadDrawing(first);
+    updateToolButtons();
+  }
+  window.addEventListener('resize', () => {
+    // preserva a pintura ao redimensionar
+    const tmp = document.createElement('canvas');
+    tmp.width = canvas.width; tmp.height = canvas.height;
+    tmp.getContext('2d').drawImage(canvas, 0, 0);
+    setupCanvas();
+    ctx.drawImage(tmp, 0, 0, tmp.width, tmp.height, 0, 0, canvas.getBoundingClientRect().width, canvas.getBoundingClientRect().height);
+  });
+  init();
+</script>
+</body>
+</html>
